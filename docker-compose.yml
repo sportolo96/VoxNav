@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-voxnav}
+      POSTGRES_USER: ${DB_USERNAME:-voxnav}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-voxnav}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  api:
+    build: .
+    working_dir: /app
+    command: sh -lc "node -v && sleep infinity"
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_DATABASE: ${DB_DATABASE:-voxnav}
+      DB_USERNAME: ${DB_USERNAME:-voxnav}
+      DB_PASSWORD: ${DB_PASSWORD:-voxnav}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      AI_MODEL: ${AI_MODEL:-gpt-5.4}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - ./:/app
+
+  worker:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -lc "node -v && sleep infinity"
+    environment:
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      AI_MODEL: ${AI_MODEL:-gpt-5.4}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    depends_on:
+      - redis
+    volumes:
+      - ./:/app
+
+volumes:
+  pg_data:
